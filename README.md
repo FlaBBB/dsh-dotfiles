@@ -39,7 +39,8 @@ Plain `git clone` works too: when a submodule directory is empty, the installer 
 `git submodule update --init --depth 1` for it instead of cloning over it.
 
 Then restart dsh. `--profile desktop|headless` limits the run to one profile; `--with-deps` also runs
-`dsh plugin --profile <p> install` so pnpm resolves the bundle list.
+`dsh plugin --profile <p> install` so pnpm resolves the bundle list; `--latest-plugins` moves each submodule to
+its branch tip (`git submodule update --remote`) before linking and reports the new pin.
 
 What the installer does:
 
@@ -112,8 +113,16 @@ same event. The plugin closes that gap the way oh-my-pi does:
 
 Its module name stays `dsh-turn-guard` so the loader row, the symlink and the injected message source kind
 (`turn-guard`) keep working. Tests live in that repository (`node --test test/*.test.js`); this one only
-installs and configures it. To move the pin: `git -C plugins/dsh-turn-guard pull` then commit the changed
-gitlink. To hack on it in place, run `install.sh --dev-plugins` with a checkout at `$DEV_DIR/dsh-turn-guard`.
+installs and configures it.
+
+`.gitmodules` sets `branch = main`, so the pin is always moveable forward:
+
+```sh
+./install.sh --latest-plugins    # submodule update --remote, prints the new pin
+./install.sh                     # links it; afterwards commit the moved gitlink
+```
+
+To hack on it in place instead, run `install.sh --dev-plugins` with a checkout at `$DEV_DIR/dsh-turn-guard`.
 
 ## Not in this repository
 

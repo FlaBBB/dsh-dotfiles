@@ -7,6 +7,7 @@
 #   ./install.sh --dry-run          # print every action, change nothing
 #   ./install.sh --with-deps        # also run `dsh plugin --profile <p> install`
 #   ./install.sh --dev-plugins      # link $DEV_DIR checkouts instead of the pinned submodules
+#   ./install.sh --latest-plugins   # move each submodule to its branch tip before linking
 #
 # The repository is the source of truth: a file it manages is backed up to
 # <name>.bak-<timestamp> before it is replaced. Restart dsh afterwards.
@@ -22,8 +23,9 @@ WITH_DEPS=0
 MANIFEST=1
 OFFLINE=0
 DEV_PREF=0
+LATEST=0
 
-usage() { sed -n '2,14p' "$0"; }
+usage() { sed -n '2,15p' "$0"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -37,6 +39,7 @@ while [ $# -gt 0 ]; do
     --no-manifest)  MANIFEST=0; shift ;;
     --offline)      OFFLINE=1; shift ;;
     --dev-plugins)  DEV_PREF=1; shift ;;
+    --latest-plugins) LATEST=1; shift ;;
     -h|--help)      usage; exit 0 ;;
     *)              die "unknown argument $1" ;;
   esac
@@ -103,12 +106,26 @@ package_name() {
 # shallow clone. An uninitialized submodule leaves an empty directory, which is
 # initialized instead of cloned over.
 resolve_plugins() {
-  local manifest="$ROOT/plugins/manifest.txt" name url target inrepo
+  local manifest="$ROOT/plugins/manifest.txt" name url target inrepo pinned moved
   [ -f "$manifest" ] || return 0
   while read -r name url _; do
     case "$name" in ''|'#'*) continue ;; esac
     inrepo="$ROOT/plugins/$name"
     target=""
+    # Track the plugin repository's own branch tip (`branch` in .gitmodules)
+    # instead of the pinned commit, and say when the pin moved so it can be
+    # committed.
+    if [ "$LATEST" = 1 ] && [ -e "$ROOT/.git" ] && [ -d "$inrepo" ]; then
+      pinned="$(git -C "$ROOT" ls-files -s "plugins/$name" 2>/dev/null | awk '{print $2}')"
+      act git -C "$ROOT" submodule update --remote --init --depth 1 "plugins/$name" >&2
+      if [ "$DRY_RUN" = 0 ]; then
+        moved="$(git -C "$inrepo" rev-parse HEAD 2>/dev/null)"
+        if [ -n "$moved" ] && [ "$moved" != "$pinned" ]; then
+          printf 'note   pin plugins/%s %s -> %s (commit it)\n' \
+            "$name" "${pinned:0:7}" "${moved:0:7}" >&2
+        fi
+      fi
+    fi
     if [ "$DEV_PREF" = 1 ] && [ -d "$DEV_DIR/$name" ]; then
       target="$DEV_DIR/$name"
     elif [ -d "$inrepo" ] && [ -n "$(ls -A "$inrepo" 2>/dev/null)" ]; then

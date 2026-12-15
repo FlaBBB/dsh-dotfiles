@@ -1,3 +1,4 @@
 [submodule "plugins/dsh-turn-guard"]
 	path = plugins/dsh-turn-guard
 	url = https://github.com/FlaBBB/dsh-turn-guard.git
+	branch = main
