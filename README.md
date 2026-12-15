@@ -46,8 +46,12 @@ What the installer does:
    does not exist on this machine, with a line per dropped package.
 3. Creates `cordis.yml` only when it is missing — that file is your entry list, not mine.
 4. Resolves every `plugins/manifest.txt` entry — `$DEV_DIR/<repo>` first (a side-by-side dev checkout), then
-   `plugins/<repo>`, else a shallow clone into `plugins/<repo>` — and symlinks it into the profile's module
-   root under its **package** name, which is what the loader row resolves.
+   `plugins/<repo>`, else a shallow clone into `plugins/<repo>` — symlinks it into the profile's module root
+   under its **package** name, and declares it in the profile's `package.json` as
+   `"<package>": "link:<checkout>"`. The declaration is load-bearing: the desktop application's patch-entry
+   preflight refuses an inserted row whose package is not a declared dependency, and fails the whole boot with
+   `PATCH_LAYER_ENTRY_UNRESOLVED` (`"declared": false`). The verify step below checks both resolution and
+   declaration, which is the same rule the application enforces.
 5. Copies `skills/*/` into `$DSH_HOME/skills/`, skipping names that already exist.
 6. Seeds `$DSH_HOME/.env` from `env.example` only when there is no `.env`, mode `600`.
 7. Validates the written patch as YAML and reports any inserted plugin that does not resolve.

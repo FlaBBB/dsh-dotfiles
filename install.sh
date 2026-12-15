@@ -143,6 +143,11 @@ render_manifest() {
     )' "$1"
 }
 
+# Resolved once: resolution may clone, and both the manifest declaration and the
+# module-root link need the same answer.
+PLUGIN_DIRS="$(resolve_plugins)"
+[ -n "$PLUGIN_DIRS" ] || printf 'warn  no plugin checkouts resolved\n'
+
 # ── Profiles ─────────────────────────────────────────────────────────────────
 for profile in $SELECTED; do
   src="$ROOT/profiles/$profile"
@@ -168,6 +173,19 @@ for profile in $SELECTED; do
       backup "$dst/package.json"
       tmp="$(mktemp)"
       render_manifest "$src/package.json" > "$tmp"
+
+      # Declare every resolved plugin. The desktop application's patch-entry
+      # preflight refuses an inserted row whose package is not a dependency of
+      # the profile: PATCH_LAYER_ENTRY_UNRESOLVED with "declared": false. A
+      # symlink in node_modules alone is not enough.
+      while IFS= read -r plugin; do
+        [ -n "$plugin" ] || continue
+        pkg="$(package_name "$plugin")"
+        jq --arg name "$pkg" --arg spec "link:$plugin" \
+          '.dependencies = ((.dependencies // {}) + {($name): $spec})' "$tmp" > "$tmp.dep"
+        mv "$tmp.dep" "$tmp"
+        printf 'declare %s -> link:%s\n' "$pkg" "$plugin"
+      done <<< "$PLUGIN_DIRS"
 
       dropped=()
       while IFS=$'\t' read -r key target; do
@@ -202,7 +220,7 @@ for profile in $SELECTED; do
     name="$(package_name "$plugin")"
     act ln -sfn "$plugin" "$modules/$name"
     printf 'link   %s -> %s\n' "$name" "$plugin"
-  done < <(resolve_plugins)
+  done <<< "$PLUGIN_DIRS"
 
   if [ "$WITH_DEPS" = 1 ]; then
     command -v dsh >/dev/null 2>&1 || die "--with-deps needs dsh on PATH"
@@ -240,6 +258,7 @@ for profile in $SELECTED; do
   printf '\n-- verify %s\n' "$profile"
   if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
     python3 - "$dst/cordis.patch.yml" "$modules" <<'PY'
+import json
 import os
 import sys
 import yaml
@@ -267,9 +286,21 @@ names = [
     for item in (row.get('insert') or []) if isinstance(item, dict)
 ]
 missing = [name for name in names if name and not os.path.exists(os.path.join(modules, name))]
+
+# The application's patch-entry preflight refuses an inserted row whose package
+# is not a dependency of the profile; mirror that rule here.
+manifest = os.path.join(os.path.dirname(path), 'package.json')
+declared = {}
+if os.path.exists(manifest):
+    with open(manifest, encoding='utf-8') as handle:
+        declared = (json.load(handle) or {}).get('dependencies') or {}
+undeclared = [name for name in names if name and name not in declared]
+
 print(f"patch  {len(rows)} rows; inserted plugins: {', '.join(names) or 'none'}")
 if missing:
     print(f"warn   not resolvable from {modules}: {', '.join(missing)}", file=sys.stderr)
+if undeclared:
+    print(f"warn   not declared in profile package.json: {', '.join(undeclared)}", file=sys.stderr)
 PY
   else
     printf 'skip   YAML check (python3 with PyYAML not available)\n'
