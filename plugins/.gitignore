@@ -1,0 +1,3 @@
+# Plugin checkouts cloned by install.sh are machine state, not repository
+# content: the manifest next to this file is the source of truth.
+*/

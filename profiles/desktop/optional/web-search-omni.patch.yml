@@ -1,0 +1,39 @@
+# Optional overlay: oh-my-pi style web search chain (dsh-web-search-omni).
+#
+# install.sh appends this file to the profile patch only when the package is
+# present in the profile's module root. Without it, `dsh-web` falls back to the
+# shipped DeepSeek search providers, which answer HTTP 401 when
+# DEEPSEEK_API_KEY is absent — that is why the whole block is optional rather
+# than in the core patch.
+#
+# Source: https://github.com/FlaBBB/dsh-web-search-omni
+# requires: dsh-web-search-omni
+
+# Free (keyless) engines, credentialed providers, one priority order with
+# failover. The row registers every engine with ctx.web; the priority and the
+# per-engine API keys are edited on Plugins > Web search (oh-my-pi chain).
+- insert:
+    - id: web-search-omni
+      name: dsh-web-search-omni
+      config:
+        priority:
+          - parallel
+          - marginalia
+          - bing
+          - duckduckgo
+          - hackernews
+        keyless: true
+        timeoutSeconds: 30
+
+# Route web_search through the chain above. A pinned id only orders the chain:
+# a pinned engine that is walled or missing its key still falls through to the
+# rest, so Marginalia, Bing, DuckDuckGo and Hacker News serve every search.
+#
+# fetchProvider is pinned here because this overlay REPLACES the base `web`
+# row's config rather than merging it, and both `http` and `deepseek-fetch-api`
+# register as usable otherwise — which aborts every fetch with
+# WEB_PROVIDER_AMBIGUOUS.
+- id: web
+  config:
+    searchProvider: marginalia
+    fetchProvider: http

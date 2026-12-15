@@ -1,0 +1,89 @@
+# Your patch layer for this dsh profile, applied after every bundle layer:
+# a top-level YAML array of loader patch entries (id-targeted config
+# overrides, disables, and insert lists; `!!js` expressions allowed).
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      mistral:
+        displayName: Mistral
+        apiKeyEnv: MISTRAL_API_KEY
+        # The Vibe key above is the primary credential. When its monthly budget
+        # answers HTTP 402 billing_vibe_budget_exhausted, the route is retried
+        # once with this Studio/API key, which draws on the separate API budget.
+        # Put its secret in ~/.dsh/.env as MISTRAL_API_KEY_API (or store it
+        # through the credentials service under that reference).
+        fallbackApiKeyEnv: MISTRAL_API_KEY_API
+        retryPolicy:
+          mode: normal
+          maxRetries: 2
+          retryableCodes: [QUOTA, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, EMPTY_RESPONSE]
+          backoff:
+            initialDelayMs: 1000
+            maxDelayMs: 5000
+            jitterRatio: 0.2
+        # Mistral rejects a request carrying more than 20 images
+        # (400 invalid_request_invalid_args, code 3051). The route default is 50,
+        # so a long image history reaches the API and fails the turn. At 20 the
+        # provider raises IMAGE_OFFLOAD_REQUIRED before sending and the
+        # image-offload plugin replaces the oldest occurrences with text, then
+        # retries — the turn completes instead of erroring.
+        maxRequestImages: 20
+        models:
+          - id: deepseek-v4-1-flash-1017
+            contextWindow: 1048576
+            maxTokens: 128000
+            input:
+              - text
+              - image
+            reasoningEfforts:
+              off: none
+              low: low
+              high: high
+              max: max
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: mistral
+    model: deepseek-v4-1-flash-1017
+
+# --- fix: collapse duplicate loader row (added by dsh-fix-taiwind/apply.sh) ---
+# Six bundle layers each insert an `id: dsh-taiwind` row (dsh-taiwind, dsh-tauri-archive,
+# dsh-tauri-extension, dsh-tauri-model, dsh-tauri-notification, dsh-tauri-remote), and
+# app-boot appends inserts without de-duplicating, producing six rows with one id.
+# A non-insert patch targets every row with that id; disabling five of them leaves
+# exactly one mounted copy (identical runtime behaviour, no orphaned entries).
+# Remove this block (or run rollback.sh) to restore the previous composition.
+- id: dsh-taiwind
+- id: dsh-taiwind
+- id: dsh-taiwind
+- id: dsh-taiwind
+- id: dsh-taiwind
+- id: ui-settings-general
+  name: "@deepseek-ai/dsh-client-ui-settings-general"
+  config:
+    welcomeNoticeVersion: 2026-08-13.1
+
+
+# perf-2026-12-06: disable heavy plugins
+# genui: 5 document-wide querySelectorAll/s on a 6,130-node session,
+# ~5-7% renderer CPU; cost scales with transcript length.
+- id: genui
+  disabled: true
+# dsh-tauri-remote: 3.0 MB client bundle; polls isVisible 2x/s; unused
+# without the SSH remote feature.
+- id: dsh-tauri-remote
+  disabled: true
+
+
+# ── Local plugins ─────────────────────────────────────────────────────────────
+# Linked into the profile's module root by install.sh from this repo's
+# plugins/ directory. `id` is the loader row, `name` is the package name the
+# link resolves to.
+- insert:
+    - id: turn-guard
+      name: dsh-turn-guard
+      config:
+        # Reminders per distinct plan state before an ending turn may close with
+        # open todos. Set `reminders: false` to disable the gate.
+        remindersMax: 3

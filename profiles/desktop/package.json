@@ -1,0 +1,47 @@
+{
+  "dependencies": {
+    "@changfenhuang/dsh-genui": "^0.17.0",
+    "@tt-a1i/archify-dsh": "1.2.0",
+    "dsh-better-sidebar": "^0.33.0",
+    "dsh-lucy-theme": "link:/home/FlaB/dev/dsh-lucy-theme",
+    "dsh-neartoken": "^0.27.2",
+    "dsh-office-kit": "^0.4.8",
+    "dsh-rewind-plugin": "^0.24.1",
+    "dsh-taiwind": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-taiwind",
+    "dsh-tauri": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri",
+    "dsh-tauri-archive": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri-archive",
+    "dsh-tauri-extension": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri-extension",
+    "dsh-tauri-model": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri-model",
+    "dsh-tauri-notification": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri-notification",
+    "dsh-tauri-remote": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri-remote",
+    "dsh-tauri-ui": "link:/usr/lib/DSH Tauri/resources/node_modules/dsh-tauri-ui",
+    "dsh-web-search-omni": "link:/home/FlaB/dev/dsh-web-search-omni",
+    "dshmarket": "^1.85.0"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "@deepseek-ai/dsh-experimental-tool-worktree",
+        "dsh-taiwind",
+        "dsh-tauri",
+        "dsh-tauri-archive",
+        "dsh-tauri-extension",
+        "dsh-tauri-model",
+        "dsh-tauri-notification",
+        "dsh-tauri-remote",
+        "dsh-tauri-ui",
+        "@changfenhuang/dsh-genui",
+        "dsh-better-sidebar",
+        "dsh-neartoken",
+        "dsh-office-kit",
+        "dsh-rewind-plugin",
+        "dshmarket",
+        "@tt-a1i/archify-dsh"
+      ]
+    }
+  },
+  "name": "dsh-profile-desktop",
+  "private": true
+}

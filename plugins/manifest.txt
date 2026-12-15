@@ -1,0 +1,12 @@
+# Local plugins this repository links into a profile's module root.
+#
+# <repo-name> <git-url>
+#
+# Resolution order for each entry:
+#   1. $DEV_DIR/<repo-name>          (a side-by-side checkout, e.g. ~/dev/…)
+#   2. plugins/<repo-name>           (a checkout inside this repository)
+#   3. git clone --depth 1 <url> plugins/<repo-name>   (skipped with --offline)
+#
+# The link is created under the plugin's package name, not the directory name,
+# so the `name:` in a profile patch resolves.
+dsh-turn-guard https://github.com/FlaBBB/dsh-turn-guard.git
