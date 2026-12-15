@@ -1,3 +1,9 @@
-# Plugin checkouts cloned by install.sh are machine state, not repository
-# content: the manifest next to this file is the source of truth.
-*/
+# Machine state: checkouts cloned by install.sh are not repository content — the
+# manifest next to this file is the source of truth for what to link.
+#
+# The one exception is dsh-turn-guard: it is a git submodule of this repository,
+# pinned to a commit, so it must stay visible to git.
+*
+!.gitignore
+!manifest.txt
+!dsh-turn-guard

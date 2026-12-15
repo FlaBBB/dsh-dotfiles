@@ -20,6 +20,7 @@ contract, and an installer that reproduces all of it on another machine.
 │       └── cordis.yml
 ├── plugins/
 │   ├── manifest.txt              # local plugins: repo name + git url
+│   ├── dsh-turn-guard/           # git submodule pinned to a commit
 │   └── .gitignore                # cloned checkouts are machine state
 ├── skills/                       # directories copied into $DSH_HOME/skills
 └── docs/
@@ -28,11 +29,14 @@ contract, and an installer that reproduces all of it on another machine.
 ## Install
 
 ```sh
-git clone https://github.com/FlaBBB/dsh-dotfiles ~/dev/dsh-dotfiles
+git clone --recurse-submodules https://github.com/FlaBBB/dsh-dotfiles ~/dev/dsh-dotfiles
 ~/dev/dsh-dotfiles/install.sh --dry-run    # every action, nothing written
 ~/dev/dsh-dotfiles/install.sh              # write it
 $EDITOR ~/.dsh/.env                        # fill in the keys from env.example
 ```
+
+Plain `git clone` works too: when a submodule directory is empty, the installer runs
+`git submodule update --init --depth 1` for it instead of cloning over it.
 
 Then restart dsh. `--profile desktop|headless` limits the run to one profile; `--with-deps` also runs
 `dsh plugin --profile <p> install` so pnpm resolves the bundle list.
@@ -45,9 +49,11 @@ What the installer does:
    (`--dev-dir`, and `DSH_RESOURCES` for the app-shipped tauri plugins) and **dropping** any link whose target
    does not exist on this machine, with a line per dropped package.
 3. Creates `cordis.yml` only when it is missing — that file is your entry list, not mine.
-4. Resolves every `plugins/manifest.txt` entry — `$DEV_DIR/<repo>` first (a side-by-side dev checkout), then
-   `plugins/<repo>`, else a shallow clone into `plugins/<repo>` — symlinks it into the profile's module root
-   under its **package** name, and declares it in the profile's `package.json` as
+4. Resolves every `plugins/manifest.txt` entry — the pinned submodule under `plugins/<repo>` first, then a
+   side-by-side `$DEV_DIR` checkout (`--dev-plugins` prefers it), else a shallow clone — symlinks it into the
+   profile's module root under its **package** name, links the `@deepseek-ai/*` packages its source imports
+   beside it (Node resolves an import from the importing file's realpath, so a checkout never sees the
+   profile's `node_modules`), and declares it in the profile's `package.json` as
    `"<package>": "link:<checkout>"`. The declaration is load-bearing: the desktop application's patch-entry
    preflight refuses an inserted row whose package is not a declared dependency, and fails the whole boot with
    `PATCH_LAYER_ENTRY_UNRESOLVED` (`"declared": false`). The verify step below checks both resolution and
@@ -80,10 +86,11 @@ providers, which answer `HTTP 401` when `DEEPSEEK_API_KEY` is absent. Get it fro
 
 ## Plugins
 
-The one local plugin I run is [`dsh-turn-guard`](https://github.com/FlaBBB/dsh-turn-guard), a separate
-repository that this one installs and references. A turn in `dsh-agent-loop` ends the moment a step produces
-no tool call, and the only veto point, the `agent/turn-stopping` gate, ships with no listener — so "the model
-stopped" and "the work is done" are the same event. The plugin closes that gap the way oh-my-pi does:
+The one local plugin I run is [`dsh-turn-guard`](https://github.com/FlaBBB/dsh-turn-guard), a **git
+submodule** at `plugins/dsh-turn-guard` — its own repository, pinned here to a commit so a clone reproduces
+both halves. A turn in `dsh-agent-loop` ends the moment a step produces no tool call, and the only veto point,
+the `agent/turn-stopping` gate, ships with no listener — so "the model stopped" and "the work is done" are the
+same event. The plugin closes that gap the way oh-my-pi does:
 
 - **A delivery contract** in the system prompt (the stock prompt is one line of identity plus tool docs):
   read before you edit, keep the plan true, verification is part of the task, done means end to end.
@@ -105,7 +112,8 @@ stopped" and "the work is done" are the same event. The plugin closes that gap t
 
 Its module name stays `dsh-turn-guard` so the loader row, the symlink and the injected message source kind
 (`turn-guard`) keep working. Tests live in that repository (`node --test test/*.test.js`); this one only
-installs and configures it.
+installs and configures it. To move the pin: `git -C plugins/dsh-turn-guard pull` then commit the changed
+gitlink. To hack on it in place, run `install.sh --dev-plugins` with a checkout at `$DEV_DIR/dsh-turn-guard`.
 
 ## Not in this repository
 
@@ -115,6 +123,7 @@ installs and configures it.
 | `sessions/`, `attachments/`, `storages/`, `cache/`, `backups/`, `rewind-snapshots/` | Machine state, unbounded. |
 | `skills/impeccable` | 2.3 MB of a third-party skill with its own licence. |
 | `dsh-web-search-omni`, `dsh-lucy-theme` | Separate repositories, linked through `package.json` / the installer. |
+| `plugins/dsh-turn-guard/node_modules` | Created by the installer, ignored by that checkout's own `.gitignore`. |
 | App bundles (`dsh-tauri-*`, `dsh-taiwind`) | Shipped inside the desktop application; the manifest links to them. |
 
 ## Uninstall

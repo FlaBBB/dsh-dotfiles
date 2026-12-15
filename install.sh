@@ -6,6 +6,7 @@
 #   ./install.sh --profile desktop
 #   ./install.sh --dry-run          # print every action, change nothing
 #   ./install.sh --with-deps        # also run `dsh plugin --profile <p> install`
+#   ./install.sh --dev-plugins      # link $DEV_DIR checkouts instead of the pinned submodules
 #
 # The repository is the source of truth: a file it manages is backed up to
 # <name>.bak-<timestamp> before it is replaced. Restart dsh afterwards.
@@ -20,8 +21,9 @@ DRY_RUN=0
 WITH_DEPS=0
 MANIFEST=1
 OFFLINE=0
+DEV_PREF=0
 
-usage() { sed -n '2,12p' "$0"; }
+usage() { sed -n '2,14p' "$0"; }
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -34,6 +36,7 @@ while [ $# -gt 0 ]; do
     --with-deps)    WITH_DEPS=1; shift ;;
     --no-manifest)  MANIFEST=0; shift ;;
     --offline)      OFFLINE=1; shift ;;
+    --dev-plugins)  DEV_PREF=1; shift ;;
     -h|--help)      usage; exit 0 ;;
     *)              die "unknown argument $1" ;;
   esac
@@ -92,17 +95,32 @@ package_name() {
   if [ -n "$name" ]; then printf '%s\n' "$name"; else basename "$1"; fi
 }
 
-# Each `# <repo> <url>` entry in plugins/manifest.txt resolves to a checkout:
-# $DEV_DIR/<repo> first (a side-by-side dev checkout), then plugins/<repo>, then
-# a shallow clone into plugins/<repo> unless --offline.
+# Each `# <repo> <url>` entry in plugins/manifest.txt resolves to a checkout.
+#
+# Order: the pinned copy in this repository (plugins/<repo>, normally a git
+# submodule) — that is the version this dotfiles repo ships — then a
+# side-by-side checkout in $DEV_DIR when --dev-plugins asks for it, then a
+# shallow clone. An uninitialized submodule leaves an empty directory, which is
+# initialized instead of cloned over.
 resolve_plugins() {
-  local manifest="$ROOT/plugins/manifest.txt" name url target
+  local manifest="$ROOT/plugins/manifest.txt" name url target inrepo
   [ -f "$manifest" ] || return 0
   while read -r name url _; do
     case "$name" in ''|'#'*) continue ;; esac
-    target="$DEV_DIR/$name"
-    [ -d "$target" ] || target="$ROOT/plugins/$name"
-    if [ ! -d "$target" ]; then
+    inrepo="$ROOT/plugins/$name"
+    target=""
+    if [ "$DEV_PREF" = 1 ] && [ -d "$DEV_DIR/$name" ]; then
+      target="$DEV_DIR/$name"
+    elif [ -d "$inrepo" ] && [ -n "$(ls -A "$inrepo" 2>/dev/null)" ]; then
+      target="$inrepo"
+    elif [ -d "$DEV_DIR/$name" ]; then
+      target="$DEV_DIR/$name"
+    else
+      target="$inrepo"
+      if [ -d "$target" ] && [ -z "$(ls -A "$target" 2>/dev/null)" ] && [ -e "$ROOT/.git" ]; then
+        act git -C "$ROOT" submodule update --init --depth 1 "plugins/$name" >&2
+        [ -n "$(ls -A "$target" 2>/dev/null)" ] && { printf '%s\n' "$target"; continue; }
+      fi
       if [ "$OFFLINE" = 1 ]; then
         printf 'skip   %s (no checkout, --offline)\n' "$name" >&2
         continue
@@ -111,6 +129,15 @@ resolve_plugins() {
     fi
     printf '%s\n' "$target"
   done < "$manifest"
+}
+
+# Harness packages a plugin checkout imports at runtime, read from its own
+# source. Node resolves an import from the importing file's realpath, so a
+# checkout linked into a profile still cannot see the profile's node_modules;
+# these are the packages it needs linked beside it.
+plugin_deps() {
+  grep -rhoE "from '@deepseek-ai/[a-z0-9-]+'" "$1/index.js" "$1/src" 2>/dev/null |
+    sed -E "s|from '@deepseek-ai/([a-z0-9-]+)'|\1|" | sort -u
 }
 
 # Core patch + every optional fragment whose `# requires:` package is present.
@@ -220,6 +247,24 @@ for profile in $SELECTED; do
     name="$(package_name "$plugin")"
     act ln -sfn "$plugin" "$modules/$name"
     printf 'link   %s -> %s\n' "$name" "$plugin"
+
+    # One checkout serves every profile it is linked into, so a dependency may
+    # only be installed in another profile's tree (a stale shared root, for
+    # example): resolve the first root that actually provides it.
+    while IFS= read -r dep; do
+      [ -n "$dep" ] || continue
+      found=""
+      for root in "$modules" "$DSH_HOME"/profiles/*/node_modules; do
+        if [ -d "$root/@deepseek-ai/$dep" ]; then found="$root/@deepseek-ai/$dep"; break; fi
+      done
+      if [ -n "$found" ]; then
+        act mkdir -p "$plugin/node_modules/@deepseek-ai"
+        act ln -sfn "$found" "$plugin/node_modules/@deepseek-ai/$dep"
+        printf 'deps   %s -> %s\n' "$name" "${found#"$DSH_HOME"/}"
+      else
+        printf 'warn   %s imports @deepseek-ai/%s, installed in no profile\n' "$name" "$dep" >&2
+      fi
+    done < <(plugin_deps "$plugin")
   done <<< "$PLUGIN_DIRS"
 
   if [ "$WITH_DEPS" = 1 ]; then

@@ -71,14 +71,23 @@ for profile in $SELECTED; do
   if [ -f "$manifest" ]; then
     while read -r repo _url _; do
       case "$repo" in ''|'#'*) continue ;; esac
-      target="$DEV_DIR/$repo"
-      [ -d "$target" ] || target="$ROOT/plugins/$repo"
+      # The link may point at the pinned submodule or at a dev checkout, so
+      # resolve the package name from whichever exists and also match the
+      # symlink's own target directory.
       name="$repo"
-      [ -f "$target/package.json" ] && name="$(package_name "$target")"
+      for candidate in "$ROOT/plugins/$repo" "$DEV_DIR/$repo"; do
+        [ -f "$candidate/package.json" ] && { name="$(package_name "$candidate")"; break; }
+      done
       if [ -L "$modules/$name" ]; then
         act rm -f "$modules/$name"
         printf 'unlink %s\n' "$name"
       fi
+      for link in "$modules/$repo"; do
+        if [ -L "$link" ] && [ "$repo" != "$name" ]; then
+          act rm -f "$link"
+          printf 'unlink %s\n' "$repo"
+        fi
+      done
     done < "$manifest"
   fi
 done
