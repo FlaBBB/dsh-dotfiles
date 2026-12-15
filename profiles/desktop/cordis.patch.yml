@@ -87,3 +87,8 @@
         # Reminders per distinct plan state before an ending turn may close with
         # open todos. Set `reminders: false` to disable the gate.
         remindersMax: 3
+    # F5 retries the last failed generation. The binding is editable in
+    # Settings -> Shortcuts ("Retry the failed request"); this row only mounts
+    # the package whose client bundle serves the key. No host config.
+    - id: f5-retry
+      name: dsh-f5-retry

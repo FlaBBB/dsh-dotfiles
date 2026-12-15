@@ -7,3 +7,4 @@
 !.gitignore
 !manifest.txt
 !dsh-turn-guard
+!dsh-f5-retry

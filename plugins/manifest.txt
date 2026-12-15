@@ -14,3 +14,4 @@
 # import from the importing file's realpath, so a checkout outside the profile
 # never sees the profile's node_modules.
 dsh-turn-guard https://github.com/FlaBBB/dsh-turn-guard.git
+dsh-f5-retry https://github.com/FlaBBB/dsh-f5-retry.git

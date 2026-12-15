@@ -2,3 +2,6 @@
 	path = plugins/dsh-turn-guard
 	url = https://github.com/FlaBBB/dsh-turn-guard.git
 	branch = main
+[submodule "plugins/dsh-f5-retry"]
+	path = plugins/dsh-f5-retry
+	url = https://github.com/FlaBBB/dsh-f5-retry.git
